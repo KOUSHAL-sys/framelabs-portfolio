@@ -17,6 +17,7 @@ import {
   normalizeWork,
   saveSiteContent,
   saveWorkItem,
+  seedDefaultsToFirestore,
   setRequestHandled,
   swapWorkOrder,
   uploadToCloudinary,
@@ -316,10 +317,18 @@ export default function AdminPage() {
   useEffect(() => {
     if (!user || access !== 'ok') return;
     fetchPortfolioData()
-      .then(({ site: s, works: w }) => {
-        setSite(s);
-        setSavedSiteJson(JSON.stringify(s));
-        setWorks(w);
+      .then(async ({ initialized, site: s, works: w }) => {
+        if (!initialized) {
+          const seeded = await seedDefaultsToFirestore();
+          setSite(seeded.site);
+          setSavedSiteJson(JSON.stringify(seeded.site));
+          setWorks(seeded.works);
+          notify('Initialized your Firestore database with portfolio content.');
+        } else {
+          setSite(s);
+          setSavedSiteJson(JSON.stringify(s));
+          setWorks(w);
+        }
       })
       .catch((err) => notify(`Failed to load content: ${err?.message}`));
 
@@ -598,9 +607,13 @@ export default function AdminPage() {
                         className="btn btn--outline-light btn--sm"
                         onClick={async () => {
                           if (!window.confirm(`Delete “${item.title}”?`)) return;
-                          await deleteWorkItem(item.id);
-                          setWorks((prev) => prev.filter((w) => w.id !== item.id));
-                          notify(`Deleted “${item.title}”.`);
+                          try {
+                            await deleteWorkItem(item.id);
+                            setWorks((prev) => prev.filter((w) => w.id !== item.id));
+                            notify(`Deleted “${item.title}”.`);
+                          } catch (err) {
+                            notify(`Could not delete: ${err?.message}`);
+                          }
                         }}
                         aria-label="Delete"
                       >

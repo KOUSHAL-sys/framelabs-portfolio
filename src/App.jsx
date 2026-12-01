@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { siteContent, worksData } from './data/portfolioData.js';
+import { useEffect, useState } from 'react';
+import { siteContent as defaultSite, worksData as defaultWorks } from './data/portfolioData.js';
+import { fetchPortfolioData } from './lib/contentService.js';
 import Navbar from './components/Navbar.jsx';
 import Hero from './components/Hero.jsx';
 import WorkGallery from './components/WorkGallery.jsx';
@@ -19,8 +20,27 @@ const TICKER_ITEMS = [
 
 export default function App() {
   const [demoRef, setDemoRef] = useState(null);
-  const { studio, services, process, about } = siteContent;
-  const featuredVideo = worksData.find((w) => w.type === 'video' && w.video);
+  const [site, setSite] = useState(defaultSite);
+  const [works, setWorks] = useState(defaultWorks);
+
+  useEffect(() => {
+    let active = true;
+    fetchPortfolioData()
+      .then(({ initialized, site: liveSite, works: liveWorks }) => {
+        if (!active || !initialized) return;
+        setSite(liveSite);
+        setWorks(liveWorks);
+      })
+      .catch((err) => {
+        console.warn('Could not load live content from Firestore:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { studio, services, process, about } = site;
+  const featuredVideo = works.find((w) => w.type === 'video' && w.video);
 
   return (
     <>
@@ -44,7 +64,7 @@ export default function App() {
           </div>
         </div>
 
-        <WorkGallery works={worksData} onRequestSimilar={setDemoRef} />
+        <WorkGallery works={works} onRequestSimilar={setDemoRef} />
 
         <ShowreelSection
           showreelUrl={studio.showreel}

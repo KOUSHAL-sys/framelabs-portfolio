@@ -79,12 +79,28 @@ export async function fetchPortfolioData() {
     getDoc(doc(db, ...SITE_DOC)),
     getDocs(query(collection(db, WORKS), orderBy('order'))),
   ]);
+  const initialized = siteSnap.exists();
   return {
-    site: normalizeSite(siteSnap.exists() ? siteSnap.data() : null),
-    works: worksSnap.docs.length
+    initialized,
+    site: normalizeSite(initialized ? siteSnap.data() : null),
+    works: initialized
       ? worksSnap.docs.map((d) => normalizeWork({ ...d.data(), id: d.id }))
       : defaultWorks.map(normalizeWork),
   };
+}
+
+export async function seedDefaultsToFirestore() {
+  const batch = writeBatch(db);
+  const normalizedSite = normalizeSite(null);
+  batch.set(doc(db, ...SITE_DOC), normalizedSite);
+  const seededWorks = defaultWorks.map((w) => {
+    const item = normalizeWork(w);
+    const { id, ...payload } = item;
+    batch.set(doc(db, WORKS, id), payload);
+    return item;
+  });
+  await batch.commit();
+  return { site: normalizedSite, works: seededWorks };
 }
 
 export async function saveSiteContent(site) {
