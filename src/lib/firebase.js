@@ -2,13 +2,12 @@ import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyA2iUKAj61HHyexyGumyhMK4szJvQyuwpc',
-  authDomain: 'framelabs-d99d0.firebaseapp.com',
-  projectId: 'framelabs-d99d0',
-  storageBucket: 'framelabs-d99d0.firebasestorage.app',
-  messagingSenderId: '49906568874',
-  appId: '1:49906568874:web:0420f3883eca1e61f50ad3',
-  measurementId: 'G-F2ZG0F61XN',
+  apiKey: 'AIzaSyAOH80UEvCtmM07S1gwvoym6bU3LMGALFE',
+  authDomain: 'frame-labs-portfolio.firebaseapp.com',
+  projectId: 'frame-labs-portfolio',
+  storageBucket: 'frame-labs-portfolio.firebasestorage.app',
+  messagingSenderId: '943146023314',
+  appId: '1:943146023314:web:df877d4c5532e53305a94b',
 };
 
 export const app = initializeApp(firebaseConfig);
