@@ -1,0 +1,282 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react';
+
+const FILTERS = [
+  { key: 'all', label: 'All work' },
+  { key: 'video', label: 'Video ads' },
+  { key: 'poster', label: 'Posters' },
+];
+
+function WorkCard({ item, index, onOpen }) {
+  const cardRef = useRef(null);
+  const videoRef = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.isIntersecting;
+        setInView(visible);
+        const vid = videoRef.current;
+        if (!vid) return;
+        if (visible) {
+          vid.play().catch(() => {});
+        } else {
+          vid.pause();
+        }
+      },
+      { threshold: 0.3 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <button
+      ref={cardRef}
+      type="button"
+      className={`work-card ${inView ? 'is-in-view' : ''}`}
+      style={{ transitionDelay: `${(index % 3) * 70}ms` }}
+      onClick={() => onOpen(item.id)}
+    >
+      <div className="work-card__media">
+        {item.type === 'video' && item.video ? (
+          <video
+            ref={videoRef}
+            src={item.video}
+            poster={item.image || undefined}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+          />
+        ) : item.image ? (
+          <img
+            src={item.image}
+            alt={`${item.title} — ${item.client}`}
+            loading="lazy"
+          />
+        ) : null}
+
+        <span className="work-card__badge">
+          {item.type === 'video' ? (
+            <>
+              <Play size={11} fill="currentColor" />
+              {item.duration || 'Video'}
+            </>
+          ) : (
+            'Poster'
+          )}
+        </span>
+      </div>
+
+      <div className="work-card__body">
+        <div className="work-card__meta">
+          <span>{String(index + 1).padStart(2, '0')}</span>
+          <span>{item.year}</span>
+        </div>
+        <div className="work-card__title">{item.title}</div>
+        <div className="work-card__client">{item.client}</div>
+      </div>
+    </button>
+  );
+}
+
+function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
+  useEffect(() => {
+    document.body.classList.add('no-scroll');
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft') onPrev();
+      if (e.key === 'ArrowRight') onNext();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.classList.remove('no-scroll');
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose, onPrev, onNext]);
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.title}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="lightbox">
+        <button
+          type="button"
+          className="lightbox__close"
+          onClick={onClose}
+          aria-label="Close lightbox"
+        >
+          <X size={18} />
+        </button>
+
+        <div className="lightbox__media">
+          {item.video ? (
+            <video
+              src={item.video}
+              poster={item.image || undefined}
+              controls
+              autoPlay
+              playsInline
+            />
+          ) : (
+            <img src={item.image} alt={`${item.title} — ${item.client}`} />
+          )}
+        </div>
+
+        <div className="lightbox__info">
+          <p className="eyebrow" style={{ marginBottom: 4 }}>
+            <span className="eyebrow__tag">
+              {item.type === 'video' ? `Video · ${item.duration || 'Ad'}` : 'Poster'}
+            </span>
+            <span>{item.year}</span>
+          </p>
+
+          <h3 className="display" style={{ fontSize: '1.8rem', margin: 0 }}>
+            {item.title}
+          </h3>
+          <p style={{ margin: 0, color: 'var(--orange-bright)', fontSize: '0.92rem' }}>
+            {item.client}
+          </p>
+          <p style={{ margin: 0, color: 'var(--ink-light-muted)', fontSize: '0.95rem' }}>
+            {item.desc}
+          </p>
+
+          {item.tags?.length > 0 && (
+            <ul className="tag-list">
+              {item.tags.map((tag) => (
+                <li key={tag}>{tag}</li>
+              ))}
+            </ul>
+          )}
+
+          <div
+            style={{
+              marginTop: 'auto',
+              paddingTop: 18,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <button
+              type="button"
+              className="btn btn--outline-light btn--sm"
+              onClick={onPrev}
+            >
+              <ChevronLeft size={16} /> Prev
+            </button>
+            <button
+              type="button"
+              className="btn btn--outline-light btn--sm"
+              onClick={onNext}
+            >
+              Next <ChevronRight size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn btn--orange btn--sm"
+              onClick={() => {
+                onClose();
+                onRequestSimilar(item.title);
+              }}
+            >
+              Want one like this?
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function WorkGallery({ works, onRequestSimilar }) {
+  const [filter, setFilter] = useState('all');
+  const [activeId, setActiveId] = useState(null);
+
+  const visibleWorks = useMemo(
+    () => (filter === 'all' ? works : works.filter((w) => w.type === filter)),
+    [filter, works]
+  );
+
+  const activeIndex = visibleWorks.findIndex((w) => w.id === activeId);
+  const stepItem = (dir) => {
+    if (activeIndex < 0) return;
+    const next = (activeIndex + dir + visibleWorks.length) % visibleWorks.length;
+    setActiveId(visibleWorks[next].id);
+  };
+
+  return (
+    <section className="section section--dark" id="work">
+      <div className="container">
+        <div className="section-header">
+          <div>
+            <p className="eyebrow">
+              <span className="eyebrow__tag">01</span> Selected Experiments
+            </p>
+            <h2 className="section-title display">
+              Made to be <span className="serif-italic">noticed</span>
+            </h2>
+          </div>
+          <p className="section-lead">
+            A curated mix of AI commercials, social reels, and campaign posters.
+            Videos autoplay muted as you scroll — click any piece to open it.
+          </p>
+        </div>
+
+        <div className="filters" role="group" aria-label="Filter projects">
+          {FILTERS.map((f) => {
+            const count =
+              f.key === 'all'
+                ? works.length
+                : works.filter((w) => w.type === f.key).length;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                className={`chip ${filter === f.key ? 'is-active' : ''}`}
+                aria-pressed={filter === f.key}
+                onClick={() => setFilter(f.key)}
+              >
+                <span>{f.label}</span>
+                <span className="chip__count">
+                  {String(count).padStart(2, '0')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="work-grid">
+          {visibleWorks.map((item, idx) => (
+            <WorkCard
+              key={item.id}
+              item={item}
+              index={idx}
+              onOpen={setActiveId}
+            />
+          ))}
+        </div>
+      </div>
+
+      {activeIndex >= 0 && (
+        <WorkLightbox
+          item={visibleWorks[activeIndex]}
+          onClose={() => setActiveId(null)}
+          onPrev={() => stepItem(-1)}
+          onNext={() => stepItem(1)}
+          onRequestSimilar={onRequestSimilar}
+        />
+      )}
+    </section>
+  );
+}

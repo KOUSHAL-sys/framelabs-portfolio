@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Redirecting…</title>
+    <script>
+      (function () {
+        var path = window.location.pathname.replace(/\/+$/, '');
+        var base = path.endsWith('/admin') ? path.slice(0, -'/admin'.length) : path;
+        var target = (base || '') + '/#/admin';
+        window.location.replace(window.location.origin + target);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

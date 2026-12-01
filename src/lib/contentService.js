@@ -1,0 +1,206 @@
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, REQUESTS, SITE_DOC, WORKS } from './firebase.js';
+import { siteContent as defaultSite, worksData as defaultWorks } from '../data/portfolioData.js';
+
+const CLOUDINARY_CLOUD = 'krcx6gvw';
+const CLOUDINARY_PRESET = 'frameuploadlabs123';
+const MAX_MB = { image: 10, video: 100 };
+
+export function normalizeWork(item = {}) {
+  const type = item.type === 'video' ? 'video' : 'poster';
+  return {
+    id: item.id ?? '',
+    title: item.title ?? '',
+    client: item.client ?? '',
+    type,
+    format: ['landscape', 'vertical', 'poster'].includes(item.format)
+      ? item.format
+      : type === 'video'
+        ? 'landscape'
+        : 'poster',
+    duration: item.duration ?? '',
+    year: item.year ?? '',
+    tags: Array.isArray(item.tags) ? item.tags : [],
+    desc: item.desc ?? '',
+    image: item.image ?? '',
+    video: item.video ?? '',
+    palette:
+      Array.isArray(item.palette) && item.palette.length === 3
+        ? item.palette
+        : ['#ff5416', '#5c1419', '#0b0b0c'],
+    art: item.art ?? 'orb',
+    order: typeof item.order === 'number' ? item.order : 0,
+  };
+}
+
+export function normalizeSite(data) {
+  const src = data ?? {};
+  return {
+    studio: {
+      ...defaultSite.studio,
+      ...src.studio,
+      socials: Array.isArray(src.studio?.socials)
+        ? src.studio.socials
+        : defaultSite.studio.socials,
+    },
+    services:
+      Array.isArray(src.services) && src.services.length
+        ? src.services
+        : defaultSite.services,
+    process:
+      Array.isArray(src.process) && src.process.length
+        ? src.process
+        : defaultSite.process,
+    about: {
+      intro: src.about?.intro ?? defaultSite.about.intro,
+      team:
+        Array.isArray(src.about?.team) && src.about.team.length
+          ? src.about.team
+          : defaultSite.about.team,
+    },
+  };
+}
+
+export async function fetchPortfolioData() {
+  const [siteSnap, worksSnap] = await Promise.all([
+    getDoc(doc(db, ...SITE_DOC)),
+    getDocs(query(collection(db, WORKS), orderBy('order'))),
+  ]);
+  return {
+    site: normalizeSite(siteSnap.exists() ? siteSnap.data() : null),
+    works: worksSnap.docs.length
+      ? worksSnap.docs.map((d) => normalizeWork({ ...d.data(), id: d.id }))
+      : defaultWorks.map(normalizeWork),
+  };
+}
+
+export async function saveSiteContent(site) {
+  await setDoc(doc(db, ...SITE_DOC), site);
+}
+
+const slugify = (str) =>
+  str
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+
+export async function saveWorkItem(item) {
+  const id =
+    item.id ||
+    `${slugify(item.title || 'project')}-${Math.random().toString(36).slice(2, 6)}`;
+  const { id: _ignore, ...payload } = normalizeWork({ ...item, id });
+  await setDoc(doc(db, WORKS, id), payload);
+  return { ...payload, id };
+}
+
+export async function deleteWorkItem(id) {
+  await deleteDoc(doc(db, WORKS, id));
+}
+
+export async function swapWorkOrder(a, b) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, WORKS, a.id), { order: b.order });
+  batch.update(doc(db, WORKS, b.id), { order: a.order });
+  await batch.commit();
+}
+
+export async function submitLeadRequest(payload) {
+  const clip = (val, max) => String(val ?? '').trim().slice(0, max);
+  await addDoc(collection(db, REQUESTS), {
+    kind: payload.kind === 'demo' ? 'demo' : 'message',
+    name: clip(payload.name, 120),
+    email: clip(payload.email, 200),
+    brand: clip(payload.brand, 200),
+    link: clip(payload.link, 300),
+    need: clip(payload.need, 60),
+    message: clip(payload.message, 4000),
+    ref: clip(payload.ref, 200),
+    handled: false,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function fetchRequests() {
+  const snap = await getDocs(
+    query(collection(db, REQUESTS), orderBy('createdAt', 'desc'))
+  );
+  return snap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      kind: data.kind === 'demo' ? 'demo' : 'message',
+      name: data.name ?? '',
+      email: data.email ?? '',
+      brand: data.brand ?? '',
+      link: data.link ?? '',
+      need: data.need ?? '',
+      message: data.message ?? '',
+      ref: data.ref ?? '',
+      handled: !!data.handled,
+      createdAt: data.createdAt?.toDate?.() ?? null,
+    };
+  });
+}
+
+export async function setRequestHandled(id, handled) {
+  await updateDoc(doc(db, REQUESTS, id), { handled });
+}
+
+export async function deleteRequestItem(id) {
+  await deleteDoc(doc(db, REQUESTS, id));
+}
+
+export function uploadToCloudinary(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const kind = file.type.startsWith('video/') ? 'video' : 'image';
+    const limitMb = MAX_MB[kind];
+    if (file.size > limitMb * 1024 * 1024) {
+      reject(new Error(`File exceeds ${limitMb} MB limit for ${kind}s.`));
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', CLOUDINARY_PRESET);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      'POST',
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/${kind}/upload`
+    );
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onerror = () => reject(new Error('Network error while uploading.'));
+    xhr.onload = () => {
+      let res = {};
+      try {
+        res = JSON.parse(xhr.responseText);
+      } catch {}
+      if (xhr.status >= 200 && xhr.status < 300 && res.secure_url) {
+        resolve(
+          kind === 'image'
+            ? res.secure_url.replace('/upload/', '/upload/f_auto,q_auto/')
+            : res.secure_url
+        );
+      } else {
+        reject(new Error(res.error?.message || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.send(formData);
+  });
+}
