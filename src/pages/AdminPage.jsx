@@ -14,6 +14,7 @@ import {
   deleteWorkItem,
   fetchPortfolioData,
   fetchRequests,
+  fetchVisitStats,
   normalizeWork,
   saveSiteContent,
   saveWorkItem,
@@ -287,6 +288,7 @@ export default function AdminPage() {
   const [savedSiteJson, setSavedSiteJson] = useState('');
   const [works, setWorks] = useState(null);
   const [requests, setRequests] = useState([]);
+  const [visitStats, setVisitStats] = useState(null);
   const [reqFilter, setReqFilter] = useState('open');
   const [editingWork, setEditingWork] = useState(null);
   const [savingSite, setSavingSite] = useState(false);
@@ -334,6 +336,10 @@ export default function AdminPage() {
 
     fetchRequests()
       .then(setRequests)
+      .catch(() => {});
+
+    fetchVisitStats()
+      .then(setVisitStats)
       .catch(() => {});
   }, [user, access, notify]);
 
@@ -505,6 +511,33 @@ export default function AdminPage() {
       </header>
 
       <div className="container">
+        {visitStats && (
+          <section className="admin-stats" aria-label="Site visits">
+            <div className="admin-stat">
+              <span>Total visits</span>
+              <strong>{visitStats.total}</strong>
+            </div>
+            <div className="admin-stat">
+              <span>Today</span>
+              <strong>{visitStats.today}</strong>
+            </div>
+            <div className="admin-stat">
+              <span>Last 7 days</span>
+              <strong>{visitStats.last7Days}</strong>
+            </div>
+            <div className="admin-stat">
+              <span>Top sources</span>
+              <small>
+                {visitStats.topReferrers.length
+                  ? visitStats.topReferrers
+                      .map(([host, count]) => `${host} (${count})`)
+                      .join(' · ')
+                  : 'No visits recorded yet'}
+              </small>
+            </div>
+          </section>
+        )}
+
         <nav className="admin-tabs" aria-label="Admin sections">
           {TABS.map(([key, label]) => (
             <button

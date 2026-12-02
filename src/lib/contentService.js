@@ -180,6 +180,62 @@ export async function deleteRequestItem(id) {
   await deleteDoc(doc(db, REQUESTS, id));
 }
 
+export const VISITS = 'visits';
+
+export async function recordVisit() {
+  if (typeof window === 'undefined') return;
+  const key = 'fl_visit_recorded';
+  if (sessionStorage.getItem(key)) return;
+  sessionStorage.setItem(key, '1');
+  await addDoc(collection(db, VISITS), {
+    path: window.location.pathname || '/',
+    referrer: (document.referrer || '').slice(0, 300),
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function fetchVisitStats() {
+  const snap = await getDocs(
+    query(collection(db, VISITS), orderBy('createdAt', 'desc'))
+  );
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const sevenDaysAgo = new Date(startOfToday.getTime() - 6 * 86400000);
+
+  let today = 0;
+  let last7Days = 0;
+  const referrerCounts = {};
+
+  snap.docs.forEach((d) => {
+    const data = d.data();
+    const dt = data.createdAt?.toDate?.();
+    if (dt) {
+      if (dt >= startOfToday) today += 1;
+      if (dt >= sevenDaysAgo) last7Days += 1;
+    }
+    let host = 'Direct';
+    if (data.referrer) {
+      try {
+        host = new URL(data.referrer).hostname.replace(/^www\./, '');
+      } catch {
+        host = data.referrer;
+      }
+    }
+    referrerCounts[host] = (referrerCounts[host] || 0) + 1;
+  });
+
+  const topReferrers = Object.entries(referrerCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+
+  return {
+    total: snap.size,
+    today,
+    last7Days,
+    topReferrers,
+  };
+}
+
 export function uploadToCloudinary(file, onProgress) {
   return new Promise((resolve, reject) => {
     const kind = file.type.startsWith('video/') ? 'video' : 'image';

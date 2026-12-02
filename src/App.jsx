@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { siteContent as defaultSite, worksData as defaultWorks } from './data/portfolioData.js';
-import { fetchPortfolioData } from './lib/contentService.js';
+import { fetchPortfolioData, recordVisit } from './lib/contentService.js';
 import Navbar from './components/Navbar.jsx';
 import Hero from './components/Hero.jsx';
 import WorkGallery from './components/WorkGallery.jsx';
@@ -25,6 +25,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    recordVisit().catch(() => {});
     fetchPortfolioData()
       .then(({ initialized, site: liveSite, works: liveWorks }) => {
         if (!active || !initialized) return;
