@@ -199,7 +199,7 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
   );
 }
 
-export default function WorkGallery({ works, onRequestSimilar }) {
+export default function WorkGallery({ works, onRequestSimilar, onSelectProject }) {
   const [filter, setFilter] = useState('all');
   const [activeId, setActiveId] = useState(null);
 
@@ -207,6 +207,12 @@ export default function WorkGallery({ works, onRequestSimilar }) {
     () => (filter === 'all' ? works : works.filter((w) => w.type === filter)),
     [filter, works]
   );
+
+  const handleOpenProject = (id) => {
+    setActiveId(id);
+    const found = works.find((w) => w.id === id);
+    if (found) onSelectProject?.(found);
+  };
 
   const activeIndex = visibleWorks.findIndex((w) => w.id === activeId);
   const stepItem = (dir) => {
@@ -262,7 +268,7 @@ export default function WorkGallery({ works, onRequestSimilar }) {
               key={item.id}
               item={item}
               index={idx}
-              onOpen={setActiveId}
+              onOpen={handleOpenProject}
             />
           ))}
         </div>

@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { ArrowDown, ArrowUp, Plus, Trash2, Upload } from 'lucide-react';
+import AnalyticsDashboard from '../components/AnalyticsDashboard.jsx';
 import { app, db } from '../lib/firebase.js';
 import {
   deleteRequestItem,
@@ -29,6 +30,7 @@ const auth = getAuth(app);
 
 const TABS = [
   ['projects', 'Projects'],
+  ['analytics', 'Analytics'],
   ['requests', 'Requests'],
   ['studio', 'Studio'],
   ['services', 'Services'],
@@ -559,6 +561,12 @@ export default function AdminPage() {
           <p style={{ marginTop: 28, color: 'var(--ink-light-muted)' }}>
             Loading content from Firestore…
           </p>
+        ) : tab === 'analytics' ? (
+          <AnalyticsDashboard
+            stats={visitStats}
+            requestsCount={requests.length}
+            onRefresh={async () => setVisitStats(await fetchVisitStats())}
+          />
         ) : tab === 'projects' ? (
           editingWork ? (
             <ProjectEditor

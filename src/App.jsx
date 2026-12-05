@@ -43,15 +43,20 @@ export default function App() {
   const { studio, services, process, about } = site;
   const featuredVideo = works.find((w) => w.type === 'video' && w.video);
 
+  const openDemo = (ref = '') => {
+    setDemoRef(ref);
+    recordVisit('demo_open', ref || 'General').catch(() => {});
+  };
+
   return (
     <>
-      <Navbar studioName={studio.name} onOpenDemo={setDemoRef} />
+      <Navbar studioName={studio.name} onOpenDemo={openDemo} />
 
       <main>
         <Hero
           studio={studio}
           featuredWork={featuredVideo}
-          onOpenDemo={setDemoRef}
+          onOpenDemo={openDemo}
         />
 
         <div className="ticker" aria-hidden="true">
@@ -65,7 +70,13 @@ export default function App() {
           </div>
         </div>
 
-        <WorkGallery works={works} onRequestSimilar={setDemoRef} />
+        <WorkGallery
+          works={works}
+          onRequestSimilar={openDemo}
+          onSelectProject={(item) =>
+            recordVisit('project_open', item.title).catch(() => {})
+          }
+        />
 
         <ShowreelSection
           showreelUrl={studio.showreel}
@@ -77,7 +88,7 @@ export default function App() {
         <AboutAndContact
           studio={studio}
           about={about}
-          onOpenDemo={setDemoRef}
+          onOpenDemo={openDemo}
         />
       </main>
 

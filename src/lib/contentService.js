@@ -182,16 +182,66 @@ export async function deleteRequestItem(id) {
 
 export const VISITS = 'visits';
 
-export async function recordVisit() {
+function detectClientInfo() {
+  const ua = navigator.userAgent || '';
+  const w = window.innerWidth || 0;
+  const device = w < 680 ? 'Mobile' : w < 1024 ? 'Tablet' : 'Desktop';
+
+  let browser = 'Other';
+  if (/Instagram/i.test(ua)) browser = 'Instagram App';
+  else if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+
+  let os = 'Other';
+  if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let tz = '';
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {}
+
+  const params = new URLSearchParams(window.location.search);
+  return {
+    device,
+    browser,
+    os,
+    screen: `${window.innerWidth}x${window.innerHeight}`,
+    timezone: tz.slice(0, 80),
+    language: (navigator.language || '').slice(0, 20),
+    utmSource: (params.get('utm_source') || '').slice(0, 80),
+    utmMedium: (params.get('utm_medium') || '').slice(0, 80),
+    utmCampaign: (params.get('utm_campaign') || '').slice(0, 80),
+  };
+}
+
+export async function recordVisit(eventType = 'pageview', label = '') {
   if (typeof window === 'undefined') return;
-  const key = 'fl_visit_recorded';
-  if (sessionStorage.getItem(key)) return;
-  sessionStorage.setItem(key, '1');
+  if (eventType === 'pageview') {
+    const key = 'fl_visit_recorded';
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  }
+  const info = detectClientInfo();
   await addDoc(collection(db, VISITS), {
+    eventType,
+    label: String(label || '').slice(0, 140),
     path: window.location.pathname || '/',
     referrer: (document.referrer || '').slice(0, 300),
+    ...info,
     createdAt: serverTimestamp(),
   });
+}
+
+function topEntries(map, limit = 6) {
+  return Object.entries(map)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit);
 }
 
 export async function fetchVisitStats() {
@@ -201,18 +251,41 @@ export async function fetchVisitStats() {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const sevenDaysAgo = new Date(startOfToday.getTime() - 6 * 86400000);
+  const thirtyDaysAgo = new Date(startOfToday.getTime() - 29 * 86400000);
 
+  // Build 14-day bucket map
+  const dayBuckets = [];
+  const dayMap = {};
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(startOfToday.getTime() - i * 86400000);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const entry = { key, label, count: 0 };
+    dayBuckets.push(entry);
+    dayMap[key] = entry;
+  }
+
+  let total = 0;
   let today = 0;
   let last7Days = 0;
+  let last30Days = 0;
+  let projectOpens = 0;
+  let demoOpens = 0;
+
   const referrerCounts = {};
+  const deviceCounts = {};
+  const browserCounts = {};
+  const osCounts = {};
+  const timezoneCounts = {};
+  const projectCounts = {};
+  const utmCounts = {};
+  const recentEvents = [];
 
   snap.docs.forEach((d) => {
     const data = d.data();
-    const dt = data.createdAt?.toDate?.();
-    if (dt) {
-      if (dt >= startOfToday) today += 1;
-      if (dt >= sevenDaysAgo) last7Days += 1;
-    }
+    const dt = data.createdAt?.toDate?.() ?? null;
+    const eventType = data.eventType || 'pageview';
+
     let host = 'Direct';
     if (data.referrer) {
       try {
@@ -221,18 +294,80 @@ export async function fetchVisitStats() {
         host = data.referrer;
       }
     }
+
+    if (recentEvents.length < 40) {
+      recentEvents.push({
+        id: d.id,
+        eventType,
+        label: data.label || '',
+        host,
+        device: data.device || 'Desktop',
+        browser: data.browser || 'Unknown',
+        os: data.os || 'Unknown',
+        screen: data.screen || '',
+        timezone: data.timezone || '',
+        utmSource: data.utmSource || '',
+        createdAt: dt,
+      });
+    }
+
+    if (eventType === 'project_open') {
+      projectOpens += 1;
+      if (data.label) {
+        projectCounts[data.label] = (projectCounts[data.label] || 0) + 1;
+      }
+      return;
+    }
+
+    if (eventType === 'demo_open') {
+      demoOpens += 1;
+      return;
+    }
+
+    // Pageview metrics
+    total += 1;
+    if (dt) {
+      if (dt >= startOfToday) today += 1;
+      if (dt >= sevenDaysAgo) last7Days += 1;
+      if (dt >= thirtyDaysAgo) last30Days += 1;
+      const dayKey = dt.toISOString().slice(0, 10);
+      if (dayMap[dayKey]) dayMap[dayKey].count += 1;
+    }
+
     referrerCounts[host] = (referrerCounts[host] || 0) + 1;
+    const dev = data.device || 'Unknown';
+    deviceCounts[dev] = (deviceCounts[dev] || 0) + 1;
+    const br = data.browser || 'Unknown';
+    browserCounts[br] = (browserCounts[br] || 0) + 1;
+    const os = data.os || 'Unknown';
+    osCounts[os] = (osCounts[os] || 0) + 1;
+    if (data.timezone) {
+      timezoneCounts[data.timezone] = (timezoneCounts[data.timezone] || 0) + 1;
+    }
+    if (data.utmSource) {
+      const utmKey = data.utmCampaign
+        ? `${data.utmSource} / ${data.utmCampaign}`
+        : data.utmSource;
+      utmCounts[utmKey] = (utmCounts[utmKey] || 0) + 1;
+    }
   });
 
-  const topReferrers = Object.entries(referrerCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4);
-
   return {
-    total: snap.size,
+    total,
     today,
     last7Days,
-    topReferrers,
+    last30Days,
+    projectOpens,
+    demoOpens,
+    dailySeries: dayBuckets,
+    topReferrers: topEntries(referrerCounts, 6),
+    devices: topEntries(deviceCounts, 5),
+    browsers: topEntries(browserCounts, 5),
+    oses: topEntries(osCounts, 5),
+    timezones: topEntries(timezoneCounts, 6),
+    topProjects: topEntries(projectCounts, 6),
+    utmCampaigns: topEntries(utmCounts, 6),
+    recentEvents,
   };
 }
 
