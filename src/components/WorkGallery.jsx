@@ -106,7 +106,9 @@ function WorkCard({ item, index, lightboxOpen, onOpen }) {
           {item.type === 'video' ? (
             <>
               <Play size={11} fill="currentColor" />
-              {item.duration || 'Video'}
+              {/vsl/i.test(`${item.title} ${item.client} ${item.desc}`)
+                ? `META VSL · ${item.duration || 'Video'}`
+                : item.duration || 'Video'}
             </>
           ) : (
             'Poster'
@@ -117,6 +119,7 @@ function WorkCard({ item, index, lightboxOpen, onOpen }) {
           <span className="work-card__play" aria-hidden="true">
             <Play size={18} fill="currentColor" />
             <span>Play</span>
+            <span className="work-card__play-sub">w/ sound</span>
           </span>
         )}
       </div>
@@ -251,14 +254,30 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
   );
 }
 
-export default function WorkGallery({ works, onRequestSimilar, onSelectProject }) {
+export default function WorkGallery({
+  works,
+  onRequestSimilar,
+  onSelectProject,
+  activeId,
+  setActiveId,
+}) {
   const [filter, setFilter] = useState('all');
-  const [activeId, setActiveId] = useState(null);
+  const [showAll, setShowAll] = useState(false);
 
-  const visibleWorks = useMemo(
-    () => (filter === 'all' ? works : works.filter((w) => w.type === filter)),
-    [filter, works]
-  );
+  const featuredWorks = useMemo(() => {
+    const starred = works.filter((w) => w.featured);
+    return starred.length > 0 ? starred.slice(0, 6) : works.slice(0, 6);
+  }, [works]);
+
+  const visibleWorks = useMemo(() => {
+    if (filter !== 'all') return works.filter((w) => w.type === filter);
+    return showAll ? works : featuredWorks;
+  }, [filter, works, showAll, featuredWorks]);
+
+  const lightboxPool = useMemo(() => {
+    if (visibleWorks.some((w) => w.id === activeId)) return visibleWorks;
+    return works;
+  }, [visibleWorks, works, activeId]);
 
   const handleOpenProject = (id) => {
     setActiveId(id);
@@ -266,11 +285,11 @@ export default function WorkGallery({ works, onRequestSimilar, onSelectProject }
     if (found) onSelectProject?.(found);
   };
 
-  const activeIndex = visibleWorks.findIndex((w) => w.id === activeId);
+  const activeIndex = lightboxPool.findIndex((w) => w.id === activeId);
   const stepItem = (dir) => {
     if (activeIndex < 0) return;
-    const next = (activeIndex + dir + visibleWorks.length) % visibleWorks.length;
-    setActiveId(visibleWorks[next].id);
+    const next = (activeIndex + dir + lightboxPool.length) % lightboxPool.length;
+    setActiveId(lightboxPool[next].id);
   };
 
   return (
@@ -325,11 +344,25 @@ export default function WorkGallery({ works, onRequestSimilar, onSelectProject }
             />
           ))}
         </div>
+
+        {filter === 'all' && works.length > featuredWorks.length && (
+          <div className="work-gallery__more">
+            <button
+              type="button"
+              className="btn btn--outline-light"
+              onClick={() => setShowAll((prev) => !prev)}
+            >
+              {showAll
+                ? `Show featured top ${featuredWorks.length} ↑`
+                : `Show all ${works.length} projects ↓`}
+            </button>
+          </div>
+        )}
       </div>
 
       {activeIndex >= 0 && (
         <WorkLightbox
-          item={visibleWorks[activeIndex]}
+          item={lightboxPool[activeIndex]}
           onClose={() => setActiveId(null)}
           onPrev={() => stepItem(-1)}
           onNext={() => stepItem(1)}

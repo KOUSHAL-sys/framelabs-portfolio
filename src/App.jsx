@@ -20,6 +20,7 @@ const TICKER_ITEMS = [
 
 export default function App() {
   const [demoRef, setDemoRef] = useState(null);
+  const [activeWorkId, setActiveWorkId] = useState(null);
   const [site, setSite] = useState(defaultSite);
   const [works, setWorks] = useState(defaultWorks);
 
@@ -41,11 +42,19 @@ export default function App() {
   }, []);
 
   const { studio, services, process, about } = site;
-  const featuredVideo = works.find((w) => w.type === 'video' && w.video);
+  const featuredVideo =
+    works.find((w) => w.featured && w.type === 'video' && w.video) ||
+    works.find((w) => w.type === 'video' && w.video);
 
   const openDemo = (ref = '') => {
     setDemoRef(ref);
     recordVisit('demo_open', ref || 'General').catch(() => {});
+  };
+
+  const watchFeatured = () => {
+    if (!featuredVideo) return;
+    setActiveWorkId(featuredVideo.id);
+    recordVisit('project_open', featuredVideo.title).catch(() => {});
   };
 
   return (
@@ -57,6 +66,7 @@ export default function App() {
           studio={studio}
           featuredWork={featuredVideo}
           onOpenDemo={openDemo}
+          onWatchFeatured={watchFeatured}
         />
 
         <div className="ticker" aria-hidden="true">
@@ -72,6 +82,8 @@ export default function App() {
 
         <WorkGallery
           works={works}
+          activeId={activeWorkId}
+          setActiveId={setActiveWorkId}
           onRequestSimilar={openDemo}
           onSelectProject={(item) =>
             recordVisit('project_open', item.title).catch(() => {})

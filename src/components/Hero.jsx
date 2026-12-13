@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownRight, Volume2, VolumeX } from 'lucide-react';
+import { Play, Volume2, VolumeX } from 'lucide-react';
 
 const PILLARS = [
   { num: '#01', label: 'AI Video Ads' },
@@ -8,7 +8,7 @@ const PILLARS = [
   { num: '#04', label: 'Creative Direction' },
 ];
 
-export default function Hero({ studio, featuredWork, onOpenDemo }) {
+export default function Hero({ studio, featuredWork, onOpenDemo, onWatchFeatured }) {
   const [muted, setMuted] = useState(true);
   const [revealed, setRevealed] = useState(false);
   const wrapRef = useRef(null);
@@ -89,17 +89,17 @@ export default function Hero({ studio, featuredWork, onOpenDemo }) {
                 to blend in.
               </p>
               <div className="hero__actions">
-                <a className="btn btn--orange" href="#work">
-                  <span>Explore selected work</span>
-                  <ArrowDownRight size={17} />
-                </a>
                 <button
                   type="button"
-                  className="btn btn--outline-light"
-                  onClick={() => onOpenDemo('')}
+                  className="btn btn--orange"
+                  onClick={() => onWatchFeatured?.()}
                 >
-                  Request a demo
+                  <Play size={15} fill="currentColor" />
+                  <span>Watch featured work</span>
                 </button>
+                <a className="btn btn--outline-light" href="#work">
+                  <span>Browse all work ↓</span>
+                </a>
               </div>
             </div>
           </div>

@@ -43,6 +43,7 @@ export function normalizeWork(item = {}) {
         : ['#ff5416', '#5c1419', '#0b0b0c'],
     art: item.art ?? 'orb',
     order: typeof item.order === 'number' ? item.order : 0,
+    featured: !!item.featured,
   };
 }
 
@@ -127,6 +128,10 @@ export async function deleteWorkItem(id) {
   await deleteDoc(doc(db, WORKS, id));
 }
 
+export async function toggleWorkFeatured(id, featured) {
+  await updateDoc(doc(db, WORKS, id), { featured: !!featured });
+}
+
 export async function swapWorkOrder(a, b) {
   const batch = writeBatch(db);
   batch.update(doc(db, WORKS, a.id), { order: b.order });
@@ -181,6 +186,22 @@ export async function deleteRequestItem(id) {
 }
 
 export const VISITS = 'visits';
+export const EXCLUDE_ANALYTICS_KEY = 'fl_exclude_analytics';
+
+export function isAnalyticsExcluded() {
+  try {
+    return localStorage.getItem(EXCLUDE_ANALYTICS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setAnalyticsExcluded(excluded) {
+  try {
+    if (excluded) localStorage.setItem(EXCLUDE_ANALYTICS_KEY, '1');
+    else localStorage.removeItem(EXCLUDE_ANALYTICS_KEY);
+  } catch {}
+}
 
 function detectClientInfo() {
   const ua = navigator.userAgent || '';
@@ -222,6 +243,7 @@ function detectClientInfo() {
 
 export async function recordVisit(eventType = 'pageview', label = '') {
   if (typeof window === 'undefined') return;
+  if (isAnalyticsExcluded()) return;
   if (eventType === 'pageview') {
     const key = 'fl_visit_recorded';
     if (sessionStorage.getItem(key)) return;

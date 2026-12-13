@@ -7,7 +7,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { ArrowDown, ArrowUp, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Star, Trash2, Upload } from 'lucide-react';
 import AnalyticsDashboard from '../components/AnalyticsDashboard.jsx';
 import { app, db } from '../lib/firebase.js';
 import {
@@ -22,6 +22,7 @@ import {
   seedDefaultsToFirestore,
   setRequestHandled,
   swapWorkOrder,
+  toggleWorkFeatured,
   uploadToCloudinary,
 } from '../lib/contentService.js';
 import '../styles/admin.css';
@@ -261,6 +262,26 @@ function ProjectEditor({ initial, onSave, onCancel }) {
           />
         )}
       </div>
+
+      <label
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          marginBottom: 18,
+          cursor: 'pointer',
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={!!form.featured}
+          onChange={(e) => patch({ featured: e.target.checked })}
+        />
+        <span>
+          <strong>Feature in Top 6</strong> — shown first on the homepage before
+          “Show all”
+        </span>
+      </label>
 
       <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 12 }}>
         <button
@@ -577,9 +598,15 @@ export default function AdminPage() {
           ) : (
             <section className="admin-panel">
               <div className="admin-panel__head">
-                <h2 className="display" style={{ margin: 0 }}>
-                  Projects
-                </h2>
+                <div>
+                  <h2 className="display" style={{ margin: 0 }}>
+                    Projects
+                  </h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-light-muted)' }}>
+                    Featured Top 6: <strong>{works.filter((w) => w.featured).length} / 6</strong>{' '}
+                    — click ★ on any project to feature it on the homepage (if none are starred, the first 6 are shown).
+                  </p>
+                </div>
                 <button
                   type="button"
                   className="btn btn--orange btn--sm"
@@ -609,7 +636,14 @@ export default function AdminPage() {
                       ) : null}
                     </div>
                     <div className="admin-row__body">
-                      <strong>{item.title || 'Untitled'}</strong>
+                      <strong>
+                        {item.featured && (
+                          <span style={{ color: 'var(--orange-bright)', marginRight: 6 }}>
+                            ★
+                          </span>
+                        )}
+                        {item.title || 'Untitled'}
+                      </strong>
                       <small>
                         {item.type === 'video'
                           ? `Video${item.duration ? ` · ${item.duration}` : ''}`
@@ -618,6 +652,36 @@ export default function AdminPage() {
                       </small>
                     </div>
                     <div className="admin-row__tools">
+                      <button
+                        type="button"
+                        className={`btn btn--sm ${item.featured ? 'btn--orange' : 'btn--outline-light'}`}
+                        onClick={async () => {
+                          const next = !item.featured;
+                          if (next && works.filter((w) => w.featured).length >= 6) {
+                            notify('You already have 6 featured projects. Unstar one first.');
+                            return;
+                          }
+                          try {
+                            await toggleWorkFeatured(item.id, next);
+                            setWorks((prev) =>
+                              prev.map((w) =>
+                                w.id === item.id ? { ...w, featured: next } : w
+                              )
+                            );
+                            notify(
+                              next
+                                ? `Added “${item.title}” to Top 6.`
+                                : `Removed “${item.title}” from Top 6.`
+                            );
+                          } catch (err) {
+                            notify(`Could not update featured status: ${err?.message}`);
+                          }
+                        }}
+                        title={item.featured ? 'Remove from Top 6' : 'Add to Top 6'}
+                      >
+                        <Star size={14} fill={item.featured ? 'currentColor' : 'none'} />
+                        <span>{item.featured ? 'Top 6' : 'Feature'}</span>
+                      </button>
                       <button
                         type="button"
                         className="btn btn--outline-light btn--sm"

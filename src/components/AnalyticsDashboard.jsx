@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { EyeOff, RefreshCw } from 'lucide-react';
+import {
+  isAnalyticsExcluded,
+  setAnalyticsExcluded,
+} from '../lib/contentService.js';
 
 function BreakdownCard({ title, items, totalBase, emptyText = 'No data yet' }) {
   const maxVal = items.length ? Math.max(...items.map(([, c]) => c), 1) : 1;
@@ -40,6 +44,13 @@ function BreakdownCard({ title, items, totalBase, emptyText = 'No data yet' }) {
 export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) {
   const [eventFilter, setEventFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [excluded, setExcluded] = useState(isAnalyticsExcluded);
+
+  const toggleExclude = () => {
+    const next = !excluded;
+    setAnalyticsExcluded(next);
+    setExcluded(next);
+  };
 
   if (!stats) {
     return (
@@ -81,15 +92,27 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
             Traffic, traffic sources, devices, timezones, and project engagement on frame-labs.in
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn--outline-light btn--sm"
-          disabled={refreshing}
-          onClick={handleRefresh}
-        >
-          <RefreshCw size={14} />
-          <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`btn btn--sm ${excluded ? 'btn--orange' : 'btn--outline-light'}`}
+            onClick={toggleExclude}
+          >
+            <EyeOff size={14} />
+            <span>
+              {excluded ? 'My device excluded' : 'Exclude my device'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="btn btn--outline-light btn--sm"
+            disabled={refreshing}
+            onClick={handleRefresh}
+          >
+            <RefreshCw size={14} />
+            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
 
       {/* KPI Grid */}
