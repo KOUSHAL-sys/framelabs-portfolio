@@ -72,6 +72,13 @@ function WorkCard({ item, index, onOpen }) {
             'Poster'
           )}
         </span>
+
+        {item.type === 'video' && (
+          <span className="work-card__play" aria-hidden="true">
+            <Play size={18} fill="currentColor" />
+            <span>Play</span>
+          </span>
+        )}
       </div>
 
       <div className="work-card__body">
