@@ -7,10 +7,40 @@ const FILTERS = [
   { key: 'poster', label: 'Posters' },
 ];
 
-function WorkCard({ item, index, onOpen }) {
+function optimizeCloudinaryVideo(url, preview = false) {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
+    return url;
+  }
+  if (url.includes('/video/upload/q_auto') || url.includes('/video/upload/f_auto')) {
+    return url;
+  }
+  const transform = preview ? 'f_auto,q_auto:eco,w_720' : 'f_auto,q_auto';
+  return url.replace('/video/upload/', `/video/upload/${transform}/`);
+}
+
+function optimizeCloudinaryImage(url, width) {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) {
+    return url;
+  }
+  if (width && !url.includes('w_')) {
+    return url.replace('/image/upload/f_auto,q_auto/', `/image/upload/f_auto,q_auto,w_${width}/`);
+  }
+  return url;
+}
+
+function WorkCard({ item, index, lightboxOpen, onOpen }) {
   const cardRef = useRef(null);
   const videoRef = useRef(null);
   const [inView, setInView] = useState(false);
+
+  const previewVideo = useMemo(
+    () => optimizeCloudinaryVideo(item.video, true),
+    [item.video]
+  );
+  const gridImage = useMemo(
+    () => optimizeCloudinaryImage(item.image, 720),
+    [item.image]
+  );
 
   useEffect(() => {
     const el = cardRef.current;
@@ -22,7 +52,7 @@ function WorkCard({ item, index, onOpen }) {
         setInView(visible);
         const vid = videoRef.current;
         if (!vid) return;
-        if (visible) {
+        if (visible && !lightboxOpen) {
           vid.play().catch(() => {});
         } else {
           vid.pause();
@@ -33,7 +63,17 @@ function WorkCard({ item, index, onOpen }) {
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [lightboxOpen]);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (lightboxOpen) {
+      vid.pause();
+    } else if (inView) {
+      vid.play().catch(() => {});
+    }
+  }, [lightboxOpen, inView]);
 
   return (
     <button
@@ -44,19 +84,19 @@ function WorkCard({ item, index, onOpen }) {
       onClick={() => onOpen(item.id)}
     >
       <div className="work-card__media">
-        {item.type === 'video' && item.video ? (
+        {item.type === 'video' && previewVideo ? (
           <video
             ref={videoRef}
-            src={item.video}
-            poster={item.image || undefined}
+            src={previewVideo}
+            poster={gridImage || undefined}
             muted
             loop
             playsInline
             preload="metadata"
           />
-        ) : item.image ? (
+        ) : gridImage ? (
           <img
-            src={item.image}
+            src={gridImage}
             alt={`${item.title} — ${item.client}`}
             loading="lazy"
           />
@@ -129,14 +169,19 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
         <div className="lightbox__media">
           {item.video ? (
             <video
-              src={item.video}
-              poster={item.image || undefined}
+              key={item.id}
+              src={optimizeCloudinaryVideo(item.video, false)}
+              poster={optimizeCloudinaryImage(item.image, 1080) || undefined}
               controls
               autoPlay
               playsInline
+              preload="auto"
             />
           ) : (
-            <img src={item.image} alt={`${item.title} — ${item.client}`} />
+            <img
+              src={optimizeCloudinaryImage(item.image, 1200)}
+              alt={`${item.title} — ${item.client}`}
+            />
           )}
         </div>
 
@@ -275,6 +320,7 @@ export default function WorkGallery({ works, onRequestSimilar, onSelectProject }
               key={item.id}
               item={item}
               index={idx}
+              lightboxOpen={activeIndex >= 0}
               onOpen={handleOpenProject}
             />
           ))}
