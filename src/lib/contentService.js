@@ -266,6 +266,13 @@ function topEntries(map, limit = 6) {
     .slice(0, limit);
 }
 
+function localDateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export async function fetchVisitStats() {
   const snap = await getDocs(
     query(collection(db, VISITS), orderBy('createdAt', 'desc'))
@@ -275,12 +282,12 @@ export async function fetchVisitStats() {
   const sevenDaysAgo = new Date(startOfToday.getTime() - 6 * 86400000);
   const thirtyDaysAgo = new Date(startOfToday.getTime() - 29 * 86400000);
 
-  // Build 14-day bucket map
+  // Build 14-day bucket map in local timezone
   const dayBuckets = [];
   const dayMap = {};
   for (let i = 13; i >= 0; i--) {
     const d = new Date(startOfToday.getTime() - i * 86400000);
-    const key = d.toISOString().slice(0, 10);
+    const key = localDateKey(d);
     const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const entry = { key, label, count: 0 };
     dayBuckets.push(entry);
@@ -352,7 +359,7 @@ export async function fetchVisitStats() {
       if (dt >= startOfToday) today += 1;
       if (dt >= sevenDaysAgo) last7Days += 1;
       if (dt >= thirtyDaysAgo) last30Days += 1;
-      const dayKey = dt.toISOString().slice(0, 10);
+      const dayKey = localDateKey(dt);
       if (dayMap[dayKey]) dayMap[dayKey].count += 1;
     }
 

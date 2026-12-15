@@ -283,6 +283,8 @@
   font-size: 0.82rem;
   color: var(--ink-light-muted);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 @media (max-width: 720px) {
