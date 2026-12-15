@@ -5,6 +5,14 @@ import {
   setAnalyticsExcluded,
 } from '../lib/contentService.js';
 
+function formatDuration(sec) {
+  if (!sec || sec <= 0) return '—';
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
+}
+
 function BreakdownCard({ title, items, totalBase, emptyText = 'No data yet' }) {
   const maxVal = items.length ? Math.max(...items.map(([, c]) => c), 1) : 1;
   return (
@@ -138,6 +146,15 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
           <small>Demo clicks: {stats.demoOpens}</small>
         </div>
         <div className="admin-stat">
+          <span>Avg. time on site</span>
+          <strong>{formatDuration(stats.avgDurationSec)}</strong>
+          <small>
+            {stats.maxDurationSec
+              ? `Longest: ${formatDuration(stats.maxDurationSec)}`
+              : 'Tracking new visits'}
+          </small>
+        </div>
+        <div className="admin-stat">
           <span>Lead conversion</span>
           <strong>{convRate}%</strong>
           <small>{requestsCount} total requests</small>
@@ -252,6 +269,7 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
                   <th>Time</th>
                   <th>Event</th>
                   <th>Detail / Source</th>
+                  <th>Time Stayed</th>
                   <th>Device &amp; Browser</th>
                   <th>Timezone</th>
                 </tr>
@@ -287,6 +305,11 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
                           {ev.utmSource ? ` · utm:${ev.utmSource}` : ''}
                         </span>
                       )}
+                    </td>
+                    <td>
+                      {ev.eventType === 'pageview'
+                        ? formatDuration(ev.durationSec)
+                        : '—'}
                     </td>
                     <td>
                       {ev.device} · {ev.browser} ({ev.os})

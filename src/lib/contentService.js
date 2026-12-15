@@ -241,6 +241,19 @@ function detectClientInfo() {
   };
 }
 
+export function getSessionId() {
+  try {
+    let id = sessionStorage.getItem('fl_session_id');
+    if (!id) {
+      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      sessionStorage.setItem('fl_session_id', id);
+    }
+    return id;
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+
 export async function recordVisit(eventType = 'pageview', label = '') {
   if (typeof window === 'undefined') return;
   if (isAnalyticsExcluded()) return;
@@ -252,12 +265,67 @@ export async function recordVisit(eventType = 'pageview', label = '') {
   const info = detectClientInfo();
   await addDoc(collection(db, VISITS), {
     eventType,
+    sessionId: getSessionId(),
     label: String(label || '').slice(0, 140),
     path: window.location.pathname || '/',
     referrer: (document.referrer || '').slice(0, 300),
     ...info,
     createdAt: serverTimestamp(),
   });
+}
+
+export function startDurationTracking() {
+  if (typeof window === 'undefined' || isAnalyticsExcluded()) return () => {};
+  const sessionId = getSessionId();
+  let accumulatedMs = 0;
+  let visibleSince = document.visibilityState === 'visible' ? Date.now() : null;
+  let lastSentSec = 0;
+
+  const getActiveSec = () => {
+    const running = visibleSince ? Date.now() - visibleSince : 0;
+    return Math.round((accumulatedMs + running) / 1000);
+  };
+
+  const flushDuration = () => {
+    if (isAnalyticsExcluded()) return;
+    const sec = getActiveSec();
+    if (sec < 3 || sec - lastSentSec < 3) return;
+    lastSentSec = sec;
+    addDoc(collection(db, VISITS), {
+      eventType: 'session_duration',
+      sessionId,
+      durationSec: Math.min(sec, 7200),
+      path: window.location.pathname || '/',
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
+  };
+
+  const onVisibility = () => {
+    if (document.visibilityState === 'hidden') {
+      if (visibleSince) {
+        accumulatedMs += Date.now() - visibleSince;
+        visibleSince = null;
+      }
+      flushDuration();
+    } else if (!visibleSince) {
+      visibleSince = Date.now();
+    }
+  };
+
+  const onPageHide = () => {
+    if (visibleSince) {
+      accumulatedMs += Date.now() - visibleSince;
+      visibleSince = null;
+    }
+    flushDuration();
+  };
+
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onPageHide);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', onPageHide);
+  };
 }
 
 function topEntries(map, limit = 6) {
@@ -308,12 +376,26 @@ export async function fetchVisitStats() {
   const timezoneCounts = {};
   const projectCounts = {};
   const utmCounts = {};
+  const sessionDurations = {};
   const recentEvents = [];
+
+  // First pass: collect max duration per sessionId
+  snap.docs.forEach((d) => {
+    const data = d.data();
+    if (data.eventType === 'session_duration' && data.sessionId) {
+      const sec = Number(data.durationSec) || 0;
+      if (sec > (sessionDurations[data.sessionId] || 0)) {
+        sessionDurations[data.sessionId] = sec;
+      }
+    }
+  });
 
   snap.docs.forEach((d) => {
     const data = d.data();
     const dt = data.createdAt?.toDate?.() ?? null;
     const eventType = data.eventType || 'pageview';
+
+    if (eventType === 'session_duration') return;
 
     let host = 'Direct';
     if (data.referrer) {
@@ -328,6 +410,11 @@ export async function fetchVisitStats() {
       recentEvents.push({
         id: d.id,
         eventType,
+        sessionId: data.sessionId || '',
+        durationSec:
+          eventType === 'pageview' && data.sessionId
+            ? sessionDurations[data.sessionId] || 0
+            : 0,
         label: data.label || '',
         host,
         device: data.device || 'Desktop',
@@ -381,6 +468,12 @@ export async function fetchVisitStats() {
     }
   });
 
+  const durationValues = Object.values(sessionDurations).filter((v) => v > 0);
+  const avgDurationSec = durationValues.length
+    ? Math.round(durationValues.reduce((a, b) => a + b, 0) / durationValues.length)
+    : 0;
+  const maxDurationSec = durationValues.length ? Math.max(...durationValues) : 0;
+
   return {
     total,
     today,
@@ -388,6 +481,9 @@ export async function fetchVisitStats() {
     last30Days,
     projectOpens,
     demoOpens,
+    avgDurationSec,
+    maxDurationSec,
+    trackedDurationCount: durationValues.length,
     dailySeries: dayBuckets,
     topReferrers: topEntries(referrerCounts, 6),
     devices: topEntries(deviceCounts, 5),
