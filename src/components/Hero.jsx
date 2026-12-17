@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Play } from 'lucide-react';
+import { getItemPoster, getPreviewVideoUrl } from '../lib/media.js';
 
 const TUNNEL_OFFSETS = [
   { tx: '-380px', ty: '-220px', rot: '-8deg', left: '16%', top: '20%', delay: '0s' },
@@ -9,14 +10,6 @@ const TUNNEL_OFFSETS = [
   { tx: '-240px', ty: '-280px', rot: '-4deg', left: '34%', top: '12%', delay: '-4.5s' },
   { tx: '260px', ty: '240px', rot: '5deg', left: '62%', top: '64%', delay: '-11s' },
 ];
-
-function previewImage(url) {
-  if (!url) return '';
-  if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !url.includes('w_')) {
-    return url.replace('/image/upload/f_auto,q_auto/', '/image/upload/f_auto,q_auto,w_520/');
-  }
-  return url;
-}
 
 export default function Hero({ studio, works = [], onOpenDemo, onWatchWork }) {
   const reelItems = useMemo(() => {
@@ -31,20 +24,26 @@ export default function Hero({ studio, works = [], onOpenDemo, onWatchWork }) {
     if (reelItems.length <= 1) return;
     const id = setInterval(() => {
       setActiveIdx((i) => (i + 1) % reelItems.length);
-    }, 3600);
+    }, 5500);
     return () => clearInterval(id);
   }, [reelItems.length]);
 
   const current = reelItems[activeIdx] || works[0];
+  const nextItem = reelItems[(activeIdx + 1) % Math.max(reelItems.length, 1)];
   const isVsl = current && /vsl/i.test(`${current.title} ${current.client} ${current.desc}`);
+
+  const currentPoster = getItemPoster(current, 540);
+  const currentPreview = getPreviewVideoUrl(current?.video, 420);
+  const nextPreview = nextItem?.type === 'video' ? getPreviewVideoUrl(nextItem.video, 420) : '';
 
   return (
     <section className="hk-hero" id="top">
-      {/* 3D Perspective Tunnel of Frame Labs Cards (behind both columns) */}
+      {/* 3D Perspective Tunnel using lightweight Cloudinary .jpg thumbnails */}
       <div className="hk-tunnel" aria-hidden="true">
         {TUNNEL_OFFSETS.map((pos, idx) => {
           const item = reelItems[idx % Math.max(reelItems.length, 1)];
-          if (!item) return null;
+          const thumb = getItemPoster(item, 360);
+          if (!item || !thumb) return null;
           return (
             <div
               key={`${item.id}-${idx}`}
@@ -58,11 +57,7 @@ export default function Hero({ studio, works = [], onOpenDemo, onWatchWork }) {
                 animationDelay: pos.delay,
               }}
             >
-              {item.image ? (
-                <img src={previewImage(item.image)} alt="" />
-              ) : item.video ? (
-                <video src={`${item.video}#t=0.2`} muted playsInline preload="metadata" />
-              ) : null}
+              <img src={thumb} alt="" loading="eager" />
             </div>
           );
         })}
@@ -91,19 +86,33 @@ export default function Hero({ studio, works = [], onOpenDemo, onWatchWork }) {
               }}
             >
               <div className="hk-phone__screen">
-                {current.type === 'video' && current.video ? (
+                {current.type === 'video' && currentPreview ? (
                   <video
                     key={current.id}
-                    src={current.video.replace('/video/upload/', '/video/upload/f_auto,q_auto:eco,w_540/')}
-                    poster={previewImage(current.image) || undefined}
+                    src={currentPreview}
+                    poster={currentPoster || undefined}
                     autoPlay
                     muted
                     loop
                     playsInline
+                    preload="auto"
                   />
-                ) : current.image ? (
-                  <img src={previewImage(current.image)} alt={current.title} />
+                ) : currentPoster ? (
+                  <img src={currentPoster} alt={current.title} />
                 ) : null}
+
+                {/* Warm next 6s preview clip in background so slide transitions are instant */}
+                {nextPreview && nextPreview !== currentPreview && (
+                  <video
+                    key={`preload-${nextItem.id}`}
+                    src={nextPreview}
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-hidden="true"
+                    style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+                  />
+                )}
 
                 <div className="hk-phone__hud">
                   <div className="hk-phone__top">

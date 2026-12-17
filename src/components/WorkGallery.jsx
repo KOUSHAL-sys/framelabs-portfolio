@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react';
+import {
+  getFullVideoUrl,
+  getItemPoster,
+  getOptimizedImageUrl,
+  getPreviewVideoUrl,
+} from '../lib/media.js';
 
 const FILTERS = [
   { key: 'all', label: 'All work' },
@@ -7,39 +13,18 @@ const FILTERS = [
   { key: 'poster', label: 'Posters' },
 ];
 
-function optimizeCloudinaryVideo(url, preview = false) {
-  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
-    return url;
-  }
-  if (url.includes('/video/upload/q_auto') || url.includes('/video/upload/f_auto')) {
-    return url;
-  }
-  const transform = preview ? 'f_auto,q_auto:eco,w_720' : 'f_auto,q_auto';
-  return url.replace('/video/upload/', `/video/upload/${transform}/`);
-}
-
-function optimizeCloudinaryImage(url, width) {
-  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) {
-    return url;
-  }
-  if (width && !url.includes('w_')) {
-    return url.replace('/image/upload/f_auto,q_auto/', `/image/upload/f_auto,q_auto,w_${width}/`);
-  }
-  return url;
-}
-
 function WorkCard({ item, index, lightboxOpen, onOpen }) {
   const cardRef = useRef(null);
   const videoRef = useRef(null);
   const [inView, setInView] = useState(false);
 
   const previewVideo = useMemo(
-    () => optimizeCloudinaryVideo(item.video, true),
+    () => getPreviewVideoUrl(item.video, 420),
     [item.video]
   );
-  const gridImage = useMemo(
-    () => optimizeCloudinaryImage(item.image, 720),
-    [item.image]
+  const cardPoster = useMemo(
+    () => getItemPoster(item, 540),
+    [item]
   );
 
   useEffect(() => {
@@ -88,15 +73,15 @@ function WorkCard({ item, index, lightboxOpen, onOpen }) {
           <video
             ref={videoRef}
             src={previewVideo}
-            poster={gridImage || undefined}
+            poster={cardPoster || undefined}
             muted
             loop
             playsInline
             preload="metadata"
           />
-        ) : gridImage ? (
+        ) : cardPoster ? (
           <img
-            src={gridImage}
+            src={cardPoster}
             alt={`${item.title} — ${item.client}`}
             loading="lazy"
           />
@@ -173,8 +158,8 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
           {item.video ? (
             <video
               key={item.id}
-              src={optimizeCloudinaryVideo(item.video, false)}
-              poster={optimizeCloudinaryImage(item.image, 1080) || undefined}
+              src={getFullVideoUrl(item.video)}
+              poster={getItemPoster(item, 900) || undefined}
               controls
               autoPlay
               playsInline
@@ -182,7 +167,7 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
             />
           ) : (
             <img
-              src={optimizeCloudinaryImage(item.image, 1200)}
+              src={getOptimizedImageUrl(item.image, 1200)}
               alt={`${item.title} — ${item.client}`}
             />
           )}
