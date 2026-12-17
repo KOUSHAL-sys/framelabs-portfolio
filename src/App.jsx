@@ -7,20 +7,10 @@ import {
 } from './lib/contentService.js';
 import Navbar from './components/Navbar.jsx';
 import Hero from './components/Hero.jsx';
+import ProofAndHookLab from './components/ProofAndHookLab.jsx';
 import WorkGallery from './components/WorkGallery.jsx';
-import ShowreelSection from './components/ShowreelSection.jsx';
 import ServicesAndProcess from './components/ServicesAndProcess.jsx';
 import AboutAndContact, { DemoRequestModal } from './components/AboutAndContact.jsx';
-
-const TICKER_ITEMS = [
-  'AI Video Ads',
-  'Campaign Posters',
-  'Product Films',
-  'Reels & Shorts',
-  'Key Visuals',
-  'Motion Posters',
-  'Brand Storytelling',
-];
 
 export default function App() {
   const [demoRef, setDemoRef] = useState(null);
@@ -48,43 +38,35 @@ export default function App() {
   }, []);
 
   const { studio, services, process, about } = site;
-  const featuredVideo =
-    works.find((w) => w.featured && w.type === 'video' && w.video) ||
-    works.find((w) => w.type === 'video' && w.video);
 
   const openDemo = (ref = '') => {
     setDemoRef(ref);
     recordVisit('demo_open', ref || 'General').catch(() => {});
   };
 
-  const watchFeatured = () => {
-    if (!featuredVideo) return;
-    setActiveWorkId(featuredVideo.id);
-    recordVisit('project_open', featuredVideo.title).catch(() => {});
+  const watchWork = (item) => {
+    if (!item) return;
+    setActiveWorkId(item.id);
+    recordVisit('project_open', item.title).catch(() => {});
   };
 
   return (
     <>
-      <Navbar studioName={studio.name} onOpenDemo={openDemo} />
+      <Navbar
+        studioName={studio.name}
+        socials={studio.socials}
+        onOpenDemo={openDemo}
+      />
 
       <main>
         <Hero
           studio={studio}
-          featuredWork={featuredVideo}
+          works={works}
           onOpenDemo={openDemo}
-          onWatchFeatured={watchFeatured}
+          onWatchWork={watchWork}
         />
 
-        <div className="ticker" aria-hidden="true">
-          <div className="ticker__track">
-            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-              <span key={`${item}-${i}`} className="ticker__item">
-                <span>{item}</span>
-                <span className="ticker__star">✦</span>
-              </span>
-            ))}
-          </div>
-        </div>
+        <ProofAndHookLab />
 
         <WorkGallery
           works={works}
@@ -96,12 +78,11 @@ export default function App() {
           }
         />
 
-        <ShowreelSection
-          showreelUrl={studio.showreel}
-          fallbackVideo={featuredVideo?.video}
+        <ServicesAndProcess
+          services={services}
+          processSteps={process}
+          onOpenDemo={openDemo}
         />
-
-        <ServicesAndProcess services={services} processSteps={process} />
 
         <AboutAndContact
           studio={studio}

@@ -127,7 +127,7 @@ function WorkCard({ item, index, lightboxOpen, onOpen }) {
       <div className="work-card__body">
         <div className="work-card__meta">
           <span>{String(index + 1).padStart(2, '0')}</span>
-          <span>{item.year}</span>
+          <span>{item.year || '2026'}</span>
         </div>
         <div className="work-card__title">{item.title}</div>
         <div className="work-card__client">{item.client}</div>
@@ -199,15 +199,15 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
           <h3 className="display" style={{ fontSize: '1.8rem', margin: 0 }}>
             {item.title}
           </h3>
-          <p style={{ margin: 0, color: 'var(--orange-bright)', fontSize: '0.92rem' }}>
+          <p style={{ margin: 0, color: 'var(--ink-light-muted)', fontSize: '0.9rem' }}>
             {item.client}
           </p>
-          <p style={{ margin: 0, color: 'var(--ink-light-muted)', fontSize: '0.95rem' }}>
+          <p style={{ margin: 0, color: 'rgba(255,255,255,0.82)', fontSize: '0.94rem' }}>
             {item.desc}
           </p>
 
           {item.tags?.length > 0 && (
-            <ul className="tag-list">
+            <ul className="tag-list tag-list--light">
               {item.tags.map((tag) => (
                 <li key={tag}>{tag}</li>
               ))}
@@ -225,21 +225,21 @@ function WorkLightbox({ item, onClose, onPrev, onNext, onRequestSimilar }) {
           >
             <button
               type="button"
-              className="btn btn--outline-light btn--sm"
+              className="hk-btn hk-btn--ghost-dark hk-btn--sm"
               onClick={onPrev}
             >
               <ChevronLeft size={16} /> Prev
             </button>
             <button
               type="button"
-              className="btn btn--outline-light btn--sm"
+              className="hk-btn hk-btn--ghost-dark hk-btn--sm"
               onClick={onNext}
             >
               Next <ChevronRight size={16} />
             </button>
             <button
               type="button"
-              className="btn btn--orange btn--sm"
+              className="hk-btn hk-btn--primary hk-btn--sm"
               onClick={() => {
                 onClose();
                 onRequestSimilar(item.title);
@@ -293,20 +293,19 @@ export default function WorkGallery({
   };
 
   return (
-    <section className="section section--dark" id="work">
+    <section className="sec sec--dark" id="work">
       <div className="container">
-        <div className="section-header">
+        <div className="sec-head">
           <div>
-            <p className="eyebrow">
-              <span className="eyebrow__tag">01</span> Selected Experiments
-            </p>
-            <h2 className="section-title display">
-              Made to be <span className="serif-italic">noticed</span>
+            <p className="eyebrow">[ SELECTED WORK ]</p>
+            <h2 className="sec-title display">
+              Ads &amp; VSLs <span className="text-violet">we shipped.</span>
             </h2>
           </div>
-          <p className="section-lead">
-            A curated mix of AI commercials, social reels, and campaign posters.
-            Videos autoplay muted as you scroll — click any piece to open it.
+          <p className="sec-lead">
+            Every ad and VSL here was scripted, generated, edited, and sound-designed
+            for paid social. Videos play muted as you scroll — click any piece to
+            watch with sound.
           </p>
         </div>
 
@@ -349,7 +348,7 @@ export default function WorkGallery({
           <div className="work-gallery__more">
             <button
               type="button"
-              className="btn btn--outline-light"
+              className="hk-btn hk-btn--ghost-dark"
               onClick={() => setShowAll((prev) => !prev)}
             >
               {showAll

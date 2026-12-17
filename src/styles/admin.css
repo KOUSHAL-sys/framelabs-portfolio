@@ -3,7 +3,64 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(circle at 20% 20%, rgba(255, 84, 22, 0.14), transparent 45%), var(--obsidian);
+  background: radial-gradient(circle at 20% 20%, rgba(122, 92, 255, 0.18), transparent 48%), var(--obsidian);
+}
+
+/* Admin Button System (Hookline Violet & Obsidian) */
+.admin-shell .btn,
+.admin-gate .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 13.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.admin-shell .btn:active,
+.admin-gate .btn:active {
+  transform: scale(0.98);
+}
+
+.admin-shell .btn--orange,
+.admin-gate .btn--orange {
+  background: #7a5cff;
+  color: #ffffff;
+}
+
+.admin-shell .btn--orange:hover,
+.admin-gate .btn--orange:hover {
+  background: #684fd9;
+}
+
+.admin-shell .btn--outline-light,
+.admin-gate .btn--outline-light {
+  background: rgba(18, 18, 24, 0.9);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.admin-shell .btn--outline-light:hover,
+.admin-gate .btn--outline-light:hover {
+  border-color: #b9a8ff;
+  background: #1b1a22;
+}
+
+.admin-shell .btn--sm,
+.admin-gate .btn--sm {
+  padding: 7px 14px;
+  font-size: 12.5px;
+}
+
+.admin-shell .btn:disabled,
+.admin-gate .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .admin-gate__card {

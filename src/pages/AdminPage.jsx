@@ -398,10 +398,10 @@ export default function AdminPage() {
     return (
       <main className="admin-gate">
         <div className="admin-gate__card">
-          <a href="/" className="brand">
-            <span className="brand__dot" />
-            <span className="brand__name">Frame</span>
-            <span className="brand__sub">labs admin</span>
+          <a href="/" className="hk-logo">
+            <span className="hk-logo__mark" aria-hidden="true">F</span>
+            <span>Frame Labs</span>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--violet-soft)' }}>ADMIN</span>
           </a>
           <h1 className="display" style={{ margin: 0, fontSize: '2rem' }}>
             Sign in
@@ -509,10 +509,10 @@ export default function AdminPage() {
     <div className="admin-shell">
       <header className="admin-bar">
         <div className="container admin-bar__inner">
-          <a href="/" className="brand">
-            <span className="brand__dot" />
-            <span className="brand__name">Frame</span>
-            <span className="brand__sub">labs admin</span>
+          <a href="/" className="hk-logo">
+            <span className="hk-logo__mark" aria-hidden="true">F</span>
+            <span>Frame Labs</span>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--violet-soft)' }}>ADMIN</span>
           </a>
 
           <div className="admin-user">
