@@ -108,6 +108,10 @@ a {
   color: var(--violet);
 }
 
+.text-green {
+  color: var(--green);
+}
+
 .metallic {
   background: linear-gradient(180deg, #ffffff 0%, #b9a8ff 58%, #6f6d86 100%);
   -webkit-background-clip: text;

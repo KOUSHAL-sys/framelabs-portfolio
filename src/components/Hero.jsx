@@ -162,8 +162,8 @@ export default function Hero({ studio, works = [], onOpenDemo, onWatchWork }) {
         <div className="hk-hero__copy">
           <p className="eyebrow">[ AI VIDEO ADS · META VSLS · POSTERS ]</p>
           <h1 className="hk-hero__h1 display">
-            Ads &amp; VSLs people{' '}
-            <span className="text-violet">don’t scroll past.</span>
+            We drive <span className="text-green">sales</span> with ads &amp; VSLs{' '}
+            <span className="text-violet">built to stop thumbs.</span>
           </h1>
 
           <p className="hk-hero__lead">
