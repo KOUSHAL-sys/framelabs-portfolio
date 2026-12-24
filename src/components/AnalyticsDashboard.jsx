@@ -97,7 +97,7 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
             Analytics Overview
           </h2>
           <p style={{ margin: '4px 0 0', color: 'var(--ink-light-muted)', fontSize: '0.88rem' }}>
-            Traffic, traffic sources, devices, timezones, and project engagement on frame-labs.in
+            Traffic, sources, devices, visitor locations (city/state/country), and project engagement on frame-labs.in
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -193,6 +193,18 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
       {/* Breakdowns Grid */}
       <div className="analytics-grid">
         <BreakdownCard
+          title="Visitor Locations (City · State · Country)"
+          items={stats.locations}
+          totalBase={stats.total}
+          emptyText="Waiting for new visits to capture city & state"
+        />
+        <BreakdownCard
+          title="Countries"
+          items={stats.countries}
+          totalBase={stats.total}
+          emptyText="Waiting for new visits to capture country"
+        />
+        <BreakdownCard
           title="Traffic Sources (Referrers)"
           items={stats.topReferrers}
           totalBase={stats.total}
@@ -219,7 +231,7 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
           totalBase={stats.total}
         />
         <BreakdownCard
-          title="Visitor Timezones"
+          title="Visitor Timezones (Legacy & Fallback)"
           items={stats.timezones}
           totalBase={stats.total}
         />
@@ -271,53 +283,72 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
                   <th>Detail / Source</th>
                   <th>Time Stayed</th>
                   <th>Device &amp; Browser</th>
-                  <th>Timezone</th>
+                  <th>Location</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredEvents.map((ev) => (
-                  <tr key={ev.id}>
-                    <td>
-                      {ev.createdAt
-                        ? ev.createdAt.toLocaleString(undefined, {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : '—'}
-                    </td>
-                    <td>
-                      <span className={`ev-badge ev-badge--${ev.eventType}`}>
-                        {ev.eventType === 'pageview'
-                          ? 'Visit'
-                          : ev.eventType === 'project_open'
-                            ? 'Project'
-                            : 'Demo'}
-                      </span>
-                    </td>
-                    <td>
-                      {ev.label ? (
-                        <strong>{ev.label}</strong>
-                      ) : (
-                        <span>
-                          {ev.host}
-                          {ev.utmSource ? ` · utm:${ev.utmSource}` : ''}
+                {filteredEvents.map((ev) => {
+                  const fallbackTz =
+                    ev.timezone === 'Asia/Calcutta' || ev.timezone === 'Asia/Kolkata'
+                      ? 'India (timezone only)'
+                      : ev.timezone || '—';
+                  return (
+                    <tr key={ev.id}>
+                      <td>
+                        {ev.createdAt
+                          ? ev.createdAt.toLocaleString(undefined, {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '—'}
+                      </td>
+                      <td>
+                        <span className={`ev-badge ev-badge--${ev.eventType}`}>
+                          {ev.eventType === 'pageview'
+                            ? 'Visit'
+                            : ev.eventType === 'project_open'
+                              ? 'Project'
+                              : 'Demo'}
                         </span>
-                      )}
-                    </td>
-                    <td>
-                      {ev.eventType === 'pageview'
-                        ? formatDuration(ev.durationSec)
-                        : '—'}
-                    </td>
-                    <td>
-                      {ev.device} · {ev.browser} ({ev.os})
-                      {ev.screen ? ` · ${ev.screen}` : ''}
-                    </td>
-                    <td>{ev.timezone || '—'}</td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>
+                        {ev.label ? (
+                          <strong>{ev.label}</strong>
+                        ) : (
+                          <span>
+                            {ev.host}
+                            {ev.utmSource ? ` · utm:${ev.utmSource}` : ''}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        {ev.eventType === 'pageview'
+                          ? formatDuration(ev.durationSec)
+                          : '—'}
+                      </td>
+                      <td>
+                        {ev.device} · {ev.browser} ({ev.os})
+                        {ev.screen ? ` · ${ev.screen}` : ''}
+                      </td>
+                      <td title={ev.timezone || undefined}>
+                        {ev.location ? (
+                          <div>
+                            <strong>{ev.location}</strong>
+                            {ev.isp && (
+                              <div style={{ fontSize: '0.74rem', color: 'var(--ink-light-muted)' }}>
+                                {ev.isp}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--ink-light-muted)' }}>{fallbackTz}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

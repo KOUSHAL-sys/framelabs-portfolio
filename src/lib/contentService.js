@@ -254,6 +254,85 @@ export function getSessionId() {
   }
 }
 
+const GEO_CACHE_KEY = 'fl_geo_cache_v1';
+let geoLookupPromise = null;
+
+function formatGeoLabel(city, region, country) {
+  const parts = [];
+  for (const raw of [city, region, country]) {
+    const val = String(raw || '').trim();
+    if (!val) continue;
+    if (!parts.some((p) => p.toLowerCase() === val.toLowerCase())) {
+      parts.push(val);
+    }
+  }
+  return parts.join(', ').slice(0, 120);
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 2500) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, { signal: controller?.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function resolveVisitorLocation() {
+  try {
+    const cached = sessionStorage.getItem(GEO_CACHE_KEY);
+    if (cached) return JSON.parse(cached);
+  } catch {}
+
+  if (!geoLookupPromise) {
+    geoLookupPromise = (async () => {
+      let geo = null;
+
+      // Primary: ipwho.is (returns accurate city/region/country/ISP over HTTPS + CORS)
+      const primary = await fetchJsonWithTimeout('https://ipwho.is/', 2500);
+      if (primary && primary.success !== false && (primary.city || primary.country)) {
+        geo = {
+          city: String(primary.city || '').slice(0, 60),
+          region: String(primary.region || '').slice(0, 60),
+          country: String(primary.country || '').slice(0, 60),
+          countryCode: String(primary.country_code || '').slice(0, 8),
+          isp: String(primary.connection?.isp || primary.connection?.org || '').slice(0, 80),
+          location: formatGeoLabel(primary.city, primary.region, primary.country),
+        };
+      }
+
+      // Fallback: get.geojs.io
+      if (!geo) {
+        const fallback = await fetchJsonWithTimeout('https://get.geojs.io/v1/ip/geo.json', 2500);
+        if (fallback && (fallback.city || fallback.country)) {
+          geo = {
+            city: String(fallback.city || '').slice(0, 60),
+            region: String(fallback.region || '').slice(0, 60),
+            country: String(fallback.country || '').slice(0, 60),
+            countryCode: String(fallback.country_code || '').slice(0, 8),
+            isp: String(fallback.organization_name || fallback.organization || '').slice(0, 80),
+            location: formatGeoLabel(fallback.city, fallback.region, fallback.country),
+          };
+        }
+      }
+
+      if (geo) {
+        try {
+          sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geo));
+        } catch {}
+      }
+      return geo;
+    })();
+  }
+
+  return geoLookupPromise;
+}
+
 export async function recordVisit(eventType = 'pageview', label = '') {
   if (typeof window === 'undefined') return;
   if (isAnalyticsExcluded()) return;
@@ -263,6 +342,7 @@ export async function recordVisit(eventType = 'pageview', label = '') {
     sessionStorage.setItem(key, '1');
   }
   const info = detectClientInfo();
+  const geo = await resolveVisitorLocation().catch(() => null);
   await addDoc(collection(db, VISITS), {
     eventType,
     sessionId: getSessionId(),
@@ -270,6 +350,7 @@ export async function recordVisit(eventType = 'pageview', label = '') {
     path: window.location.pathname || '/',
     referrer: (document.referrer || '').slice(0, 300),
     ...info,
+    ...(geo || {}),
     createdAt: serverTimestamp(),
   });
 }
@@ -373,6 +454,8 @@ export async function fetchVisitStats() {
   const deviceCounts = {};
   const browserCounts = {};
   const osCounts = {};
+  const locationCounts = {};
+  const countryCounts = {};
   const timezoneCounts = {};
   const projectCounts = {};
   const utmCounts = {};
@@ -406,6 +489,9 @@ export async function fetchVisitStats() {
       }
     }
 
+    const resolvedLocation =
+      data.location || formatGeoLabel(data.city, data.region, data.country);
+
     if (recentEvents.length < 40) {
       recentEvents.push({
         id: d.id,
@@ -421,6 +507,9 @@ export async function fetchVisitStats() {
         browser: data.browser || 'Unknown',
         os: data.os || 'Unknown',
         screen: data.screen || '',
+        location: resolvedLocation,
+        country: data.country || '',
+        isp: data.isp || '',
         timezone: data.timezone || '',
         utmSource: data.utmSource || '',
         createdAt: dt,
@@ -457,6 +546,12 @@ export async function fetchVisitStats() {
     browserCounts[br] = (browserCounts[br] || 0) + 1;
     const os = data.os || 'Unknown';
     osCounts[os] = (osCounts[os] || 0) + 1;
+    if (resolvedLocation) {
+      locationCounts[resolvedLocation] = (locationCounts[resolvedLocation] || 0) + 1;
+    }
+    if (data.country) {
+      countryCounts[data.country] = (countryCounts[data.country] || 0) + 1;
+    }
     if (data.timezone) {
       timezoneCounts[data.timezone] = (timezoneCounts[data.timezone] || 0) + 1;
     }
@@ -489,6 +584,8 @@ export async function fetchVisitStats() {
     devices: topEntries(deviceCounts, 5),
     browsers: topEntries(browserCounts, 5),
     oses: topEntries(osCounts, 5),
+    locations: topEntries(locationCounts, 8),
+    countries: topEntries(countryCounts, 6),
     timezones: topEntries(timezoneCounts, 6),
     topProjects: topEntries(projectCounts, 6),
     utmCampaigns: topEntries(utmCounts, 6),
