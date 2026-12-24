@@ -97,7 +97,7 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
             Analytics Overview
           </h2>
           <p style={{ margin: '4px 0 0', color: 'var(--ink-light-muted)', fontSize: '0.88rem' }}>
-            Traffic, sources, devices, visitor locations (city/state/country), and project engagement on frame-labs.in
+            Traffic, sources, devices, visitor locations (State / Country), and project engagement on frame-labs.in
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -193,16 +193,16 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
       {/* Breakdowns Grid */}
       <div className="analytics-grid">
         <BreakdownCard
-          title="Visitor Locations (City · State · Country)"
+          title="Visitor Locations (State / Country)"
           items={stats.locations}
           totalBase={stats.total}
-          emptyText="Waiting for new visits to capture city & state"
+          emptyText="No post-update visits with state data yet"
         />
         <BreakdownCard
           title="Countries"
           items={stats.countries}
           totalBase={stats.total}
-          emptyText="Waiting for new visits to capture country"
+          emptyText="No post-update visits with country data yet"
         />
         <BreakdownCard
           title="Traffic Sources (Referrers)"
@@ -290,8 +290,16 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
                 {filteredEvents.map((ev) => {
                   const fallbackTz =
                     ev.timezone === 'Asia/Calcutta' || ev.timezone === 'Asia/Kolkata'
-                      ? 'India (timezone only)'
+                      ? 'India · old visit (no state)'
                       : ev.timezone || '—';
+                  const subDetails = [
+                    ev.city && ev.city.toLowerCase() !== (ev.region || '').toLowerCase()
+                      ? ev.city
+                      : '',
+                    ev.isp,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
                   return (
                     <tr key={ev.id}>
                       <td>
@@ -336,9 +344,9 @@ export default function AnalyticsDashboard({ stats, requestsCount, onRefresh }) 
                         {ev.location ? (
                           <div>
                             <strong>{ev.location}</strong>
-                            {ev.isp && (
+                            {subDetails && (
                               <div style={{ fontSize: '0.74rem', color: 'var(--ink-light-muted)' }}>
-                                {ev.isp}
+                                {subDetails}
                               </div>
                             )}
                           </div>

@@ -254,22 +254,28 @@ export function getSessionId() {
   }
 }
 
-const GEO_CACHE_KEY = 'fl_geo_cache_v1';
+const GEO_CACHE_KEY = 'fl_geo_cache_v2';
 let geoLookupPromise = null;
 
-function formatGeoLabel(city, region, country) {
-  const parts = [];
-  for (const raw of [city, region, country]) {
-    const val = String(raw || '').trim();
-    if (!val) continue;
-    if (!parts.some((p) => p.toLowerCase() === val.toLowerCase())) {
-      parts.push(val);
-    }
-  }
-  return parts.join(', ').slice(0, 120);
+function cleanRegionName(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (/^National Capital Territory of Delhi$/i.test(val)) return 'Delhi';
+  return val;
 }
 
-async function fetchJsonWithTimeout(url, timeoutMs = 2500) {
+function formatStateCountry(region, country, city) {
+  const r = cleanRegionName(region);
+  const c = String(country || '').trim();
+  const ci = String(city || '').trim();
+  const primary = r || ci;
+  if (primary && c && primary.toLowerCase() !== c.toLowerCase()) {
+    return `${primary} / ${c}`.slice(0, 120);
+  }
+  return (primary || c).slice(0, 120);
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 3000) {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -293,30 +299,52 @@ async function resolveVisitorLocation() {
     geoLookupPromise = (async () => {
       let geo = null;
 
-      // Primary: ipwho.is (returns accurate city/region/country/ISP over HTTPS + CORS)
-      const primary = await fetchJsonWithTimeout('https://ipwho.is/', 2500);
-      if (primary && primary.success !== false && (primary.city || primary.country)) {
+      // Primary: ipwho.is
+      const primary = await fetchJsonWithTimeout('https://ipwho.is/', 3000);
+      if (primary && primary.success !== false && (primary.region || primary.country || primary.city)) {
+        const region = cleanRegionName(primary.region);
+        const country = String(primary.country || '').slice(0, 60);
+        const city = String(primary.city || '').slice(0, 60);
         geo = {
-          city: String(primary.city || '').slice(0, 60),
-          region: String(primary.region || '').slice(0, 60),
-          country: String(primary.country || '').slice(0, 60),
+          city,
+          region: region.slice(0, 60),
+          country,
           countryCode: String(primary.country_code || '').slice(0, 8),
           isp: String(primary.connection?.isp || primary.connection?.org || '').slice(0, 80),
-          location: formatGeoLabel(primary.city, primary.region, primary.country),
+          location: formatStateCountry(region, country, city),
         };
       }
 
-      // Fallback: get.geojs.io
+      // Parallel fallback: get.geojs.io + free.freeipapi.com
       if (!geo) {
-        const fallback = await fetchJsonWithTimeout('https://get.geojs.io/v1/ip/geo.json', 2500);
-        if (fallback && (fallback.city || fallback.country)) {
+        const [geojs, freeip] = await Promise.all([
+          fetchJsonWithTimeout('https://get.geojs.io/v1/ip/geo.json', 3000),
+          fetchJsonWithTimeout('https://free.freeipapi.com/api/json', 3000),
+        ]);
+
+        if (geojs && (geojs.region || geojs.country || geojs.city)) {
+          const region = cleanRegionName(geojs.region);
+          const country = String(geojs.country || '').slice(0, 60);
+          const city = String(geojs.city || '').slice(0, 60);
           geo = {
-            city: String(fallback.city || '').slice(0, 60),
-            region: String(fallback.region || '').slice(0, 60),
-            country: String(fallback.country || '').slice(0, 60),
-            countryCode: String(fallback.country_code || '').slice(0, 8),
-            isp: String(fallback.organization_name || fallback.organization || '').slice(0, 80),
-            location: formatGeoLabel(fallback.city, fallback.region, fallback.country),
+            city,
+            region: region.slice(0, 60),
+            country,
+            countryCode: String(geojs.country_code || '').slice(0, 8),
+            isp: String(geojs.organization_name || geojs.organization || '').slice(0, 80),
+            location: formatStateCountry(region, country, city),
+          };
+        } else if (freeip && (freeip.regionName || freeip.countryName || freeip.cityName)) {
+          const region = cleanRegionName(freeip.regionName);
+          const country = String(freeip.countryName || '').slice(0, 60);
+          const city = String(freeip.cityName || '').slice(0, 60);
+          geo = {
+            city,
+            region: region.slice(0, 60),
+            country,
+            countryCode: String(freeip.countryCode || '').slice(0, 8),
+            isp: String(freeip.asnOrganization || '').slice(0, 80),
+            location: formatStateCountry(region, country, city),
           };
         }
       }
@@ -490,7 +518,9 @@ export async function fetchVisitStats() {
     }
 
     const resolvedLocation =
-      data.location || formatGeoLabel(data.city, data.region, data.country);
+      data.region || data.country || data.city
+        ? formatStateCountry(data.region, data.country, data.city)
+        : data.location || '';
 
     if (recentEvents.length < 40) {
       recentEvents.push({
@@ -508,6 +538,8 @@ export async function fetchVisitStats() {
         os: data.os || 'Unknown',
         screen: data.screen || '',
         location: resolvedLocation,
+        city: data.city || '',
+        region: data.region || '',
         country: data.country || '',
         isp: data.isp || '',
         timezone: data.timezone || '',
